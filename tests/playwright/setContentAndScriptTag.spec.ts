@@ -42,8 +42,56 @@ test('setContentAndScriptTag rejects an ES module outside the working directory'
 
 	try {
 		await expect(page.setContentAndScriptTag('<p id="target"></p>', scriptPath))
-			.rejects.toThrow('can only load an ES module from inside');
+			.rejects.toThrow('can only load an ES module');
 	} finally {
 		fs.rmSync(dir, { recursive: true, force: true });
 	}
+});
+
+test('setContentAndScriptTag sends requests for other pages to serve', async ({ page }) => {
+	await page.setContentAndScriptTag(
+		'<p id="target"></p>',
+		'tests/playwright/fixtures/module/entry.js',
+		{
+			serve: request => ({ body: `<h1>${request.method()} ${new URL(request.url()).pathname}</h1>` }),
+		},
+	);
+
+	await expect(page.locator('#target')).toHaveText('module');
+
+	await page.evaluate(() => {
+		window.location.assign('/contact');
+	});
+	await expect(page.getByRole('heading')).toHaveText('GET /contact');
+});
+
+test('setContentAndScriptTag sends a path that is a project folder to serve', async ({ page }) => {
+	await page.setContentAndScriptTag(
+		'',
+		'tests/playwright/fixtures/module/entry.js',
+		{
+			serve: () => ({ status: 404, body: '<h1>Not a file</h1>' }),
+		},
+	);
+
+	const response = await page.goto(new URL('/tests', page.url()).toString());
+
+	expect(response?.status()).toBe(404);
+	await expect(page.getByRole('heading')).toHaveText('Not a file');
+});
+
+test('setContentAndScriptTag serves other pages to a classic script', async ({ page }) => {
+	await page.setContentAndScriptTag(
+		'<p id="target"></p>',
+		'tests/playwright/fixtures/classic.js',
+		{
+			serve: () => ({ body: '<h1>Contact</h1>' }),
+		},
+	);
+
+	await expect(page.locator('#target')).toHaveText('classic');
+
+	const html = await page.evaluate(() => fetch('/contact').then(response => response.text()));
+
+	expect(html).toBe('<h1>Contact</h1>');
 });

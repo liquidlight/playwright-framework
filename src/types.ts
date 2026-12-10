@@ -1,4 +1,4 @@
-import type { PlaywrightTestConfig, Page } from '@playwright/test';
+import type { PlaywrightTestConfig, Page, Request, Route } from '@playwright/test';
 
 // A default "Object" for deep merge
 export type PlainObject = Record<string, any>;
@@ -11,8 +11,18 @@ export type HostSite = {
 // How should the hosts be formatted
 export type Hosts = HostSite[];
 
+// What a setContentAndScriptTag `serve` handler replies with: route.fulfill()'s options, HTML by default
+export type FixtureResponse = NonNullable<Parameters<Route['fulfill']>[0]>;
+
+// Answers a request to the setContentAndScriptTag stand-in origin that isn't for a project file
+export type FixtureHandler = (request: Request) => FixtureResponse | Promise<FixtureResponse>;
+
+export interface SetContentAndScriptTagOptions {
+	serve?: FixtureHandler;
+}
+
 export interface FrameworkPage extends Page {
-	setContentAndScriptTag: (content?: string, path?: string) => Promise<void>;
+	setContentAndScriptTag: (content?: string, path?: string, options?: SetContentAndScriptTagOptions) => Promise<void>;
 }
 
 // Define additional parameters
