@@ -1,6 +1,6 @@
+import type { Page } from '@playwright/test';
 
 import { expect } from '@playwright/test';
-import type { Page } from 'playwright-core';
 
 /**
  * Creates a test for a KE Search Page

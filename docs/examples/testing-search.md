@@ -27,3 +27,13 @@ test('Search page returns results', async ({ page }, testInfo) => {
 	await expect(page.locator('.result').first()).toBeVisible();
 });
 ```
+
+For a KE Search page, `keSearchReturnsResults` does the same from the search page itself (`/search/` by default):
+
+```ts
+import { test, keSearchReturnsResults } from '@liquidlight/playwright-framework';
+
+test('Search page returns results', async ({ page }) => {
+	await keSearchReturnsResults(page, 'company');
+});
+```

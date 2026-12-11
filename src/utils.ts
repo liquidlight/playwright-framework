@@ -56,7 +56,12 @@ export function convertDeviceToPlaywrightProject(title: string = '', config?: Pr
 		item: any = {
 			name: title,
 			use: deviceConfig,
-			testMatch: []
+			testMatch: [],
+			// Shown in the Device and Environment columns of the local HTML report
+			metadata: {
+				device: title,
+				env: getEnv(),
+			},
 		};
 
 	// If the first device, match filename.unit.ts & filename.spec.ts

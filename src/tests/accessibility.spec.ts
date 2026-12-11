@@ -1,10 +1,11 @@
-import type { TestInfo } from 'playwright/types/test';
-import type { Page } from 'playwright-core';
-import type { AxeResults } from 'axe-core';
+import type { Page, TestInfo } from '@playwright/test';
 
 import AxeBuilder from '@axe-core/playwright';
 import { expect } from '@playwright/test';
 import { createHtmlReport } from 'axe-html-reporter';
+
+// What AxeBuilder.analyze() resolves to
+export type AxeResults = Awaited<ReturnType<AxeBuilder['analyze']>>;
 
 /**
  * Test the accessibility of a page, generate a HTML report and attach
@@ -15,24 +16,20 @@ import { createHtmlReport } from 'axe-html-reporter';
  *
  * @returns void
  */
-export async function assertPageIsAccessible(page: Page, testInfo: TestInfo, results: AxeResults) {
+export async function assertPageIsAccessible(page: Page, testInfo: TestInfo, results?: AxeResults) {
+	// Generate results if not passed in
+	results ??= await new AxeBuilder({ page }).analyze();
 
-	// Generate reults if not passed in
-	if (!results) {
-		results = await new AxeBuilder({ page }).analyze();
-	}
-
-	// Generate a HTML report
-	createHtmlReport({
-		results,
-		options: {
-			outputDir: 'playwright-report/data'
-		},
-	});
-
-	// Attach the report
+	// Attach the HTML report from memory, so tests running in parallel can't
+	// overwrite each other's report file
 	await testInfo.attach('accessibility-scan-results', {
-		path: 'playwright-report/data/accessibilityReport.html',
+		body: createHtmlReport({
+			results,
+			options: {
+				doNotCreateReportFile: true,
+			},
+		}),
+		contentType: 'text/html',
 	});
 
 	expect(results.violations).toEqual([]);

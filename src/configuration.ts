@@ -34,15 +34,17 @@ export default function(
 		)
 	;
 
-	baseConfig.projects = generateDynamicTestProjects(devices);
+	// Built separately rather than written onto the shared baseConfig, so one call's
+	// hosts don't carry over into the next
+	const generated: FrameworkTestConfig = {
+		projects: generateDynamicTestProjects(devices),
+	};
 
 	if (options.hosts && options.hosts.length > 0) {
-		if (!baseConfig.use) {
-			baseConfig.use = {};
-		}
-
-		baseConfig.use.hosts = options.hosts;
+		generated.use = {
+			hosts: options.hosts,
+		};
 	}
 
-	return deepMerge({}, baseConfig, configOverride);
+	return deepMerge({}, baseConfig, generated, configOverride);
 }

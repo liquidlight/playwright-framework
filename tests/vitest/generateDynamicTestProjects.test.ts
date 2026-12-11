@@ -1,4 +1,4 @@
-import { describe, test, expect } from 'vitest';
+import { describe, test, expect, vi } from 'vitest';
 import { devices } from '../../src/index';
 import { generateDynamicTestProjects, convertDeviceToPlaywrightProject } from '../../src/utils'; // Adjust path
 
@@ -49,6 +49,21 @@ describe('convertDeviceToPlaywrightProject', () => {
 		expect(testMatch.test('read-more.spec.ts')).toBe(true);
 		expect(testMatch.test('/home/user/site/read-more.unit.spec.ts')).toBe(false);
 		expect(testMatch.test('/home/user/site/read-more.ts')).toBe(false);
+	});
+
+	test('should add the device and environment for the HTML report', () => {
+		// npm_config_env takes priority, so clear it
+		vi.stubEnv('npm_config_env', '');
+		vi.stubEnv('PLAYWRIGHT_ENV', 'staging');
+
+		try {
+			expect(convertDeviceToPlaywrightProject('Desktop Chrome').metadata).toEqual({
+				device: 'Desktop Chrome',
+				env: 'staging',
+			});
+		} finally {
+			vi.unstubAllEnvs();
+		}
 	});
 
 	test('should throw an error for an unknown device', () => {
