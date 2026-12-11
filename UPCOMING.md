@@ -7,4 +7,7 @@
 
 - Find test files inside a folder whose name has a dot in it, such as `.claude/worktrees/`. The dynamic `testMatch` patterns are checked against the whole path, and only allowed dots in the file name
 - `page.setContentAndScriptTag` can be called without a script, to set the page's HTML on its own. It used to throw, as Playwright needs a script to add
+- Video recording (the `video` option) works in framework tests. The `context` fixture now builds on Playwright's own instead of creating a bare one
+- Requests are only intercepted when `hosts` are set, as routing turns off the HTTP cache
+- A request redirected to another environment's host keeps its method and body. The redirect is a `307` rather than a `302`, which browsers follow with a `GET`, losing a form's `POST`
 - `page.setContentAndScriptTag`: a `serve` handler that returns nothing sends a 404, and a script whose folder or file name has a `#`, `?` or `%` in it loads

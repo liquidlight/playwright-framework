@@ -40,35 +40,38 @@ export const test = playwrightTest.extend< FrameworkTest >({
 		{ option: true }
 	],
 
-	context: async ({ browser, hosts }, use) => {
-		const context = await browser.newContext();
-		// Intercept all routes
-		await context.route('**', async (route, request) => {
-			// Get the URL we're going to
-			const url = request.url(),
-				// Run it against the match functions
-				matchedHost = matchUrlHostToEnv(hosts, url);
+	// Build on Playwright's own context, which records video and can be reused
+	// between tests, rather than creating a bare one
+	context: async ({ context, hosts }, use) => {
+		// Routing turns off the HTTP cache, so only intercept when there are hosts to swap
+		if (hosts.length) {
+			await context.route('**', async (route, request) => {
+				// Get the URL we're going to
+				const url = request.url(),
+					// Run it against the match functions
+					matchedHost = matchUrlHostToEnv(hosts, url);
 
-			// If they are different
-			if (url !== matchedHost) {
-				// Redirect to the matched host
-				await route.fulfill({
-					status: 302,
-					headers: {
-						'location': matchedHost,
-					},
-					body: ''
-				});
+				// If they are different
+				if (url !== matchedHost) {
+					// Redirect to the matched host. A 307 keeps the method and body, where a
+					// browser follows a 302 with a GET, losing a form's POST
+					await route.fulfill({
+						status: 307,
+						headers: {
+							'location': matchedHost,
+						},
+						body: ''
+					});
 
-				return;
-			}
+					return;
+				}
 
-			// Otherwise continue on our way
-			await route.continue();
-		});
+				// Otherwise continue on our way
+				await route.continue();
+			});
+		}
 
 		await use(context);
-		await context.close();
 	},
 
 	// Record every URL requested through the `request` fixture
