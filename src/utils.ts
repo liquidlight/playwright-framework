@@ -6,6 +6,7 @@ import type {
 import { devices } from '@playwright/test';
 import fs from 'fs';
 import path from 'path';
+import vm from 'vm';
 
 /**
  * Consts
@@ -144,6 +145,24 @@ export function deepMerge<T extends PlainObject>(target: T, ...sources: PlainObj
 // Detect if a variable is an object
 export function isObject(item: any): item is PlainObject {
 	return (item && typeof item === 'object' && !Array.isArray(item));
+}
+
+// Detect if a script is an ES module, by looking for a static import or export
+// statement, or `import.meta` (which Vite uses to load chunks dynamically)
+export function isModuleScript(source: string): boolean {
+	// Anything that compiles as a classic script is one, whatever its comments say
+	try {
+		new vm.Script(source);
+
+		return false;
+	} catch (error) {
+		if (!(error instanceof SyntaxError)) {
+			throw error;
+		}
+	}
+
+	return /(^|[;}\n])\s*(import\s*["'{*]|import\s+[\w$]|export\s*[{*]|export\s+(default|const|let|var|function|class|async)\b)/.test(source)
+		|| /\bimport\.meta\b/.test(source);
 }
 
 // Resolve a Vite manifest entry to its built asset path

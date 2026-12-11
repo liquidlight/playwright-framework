@@ -1,7 +1,12 @@
 import type { FrameworkTest } from "./types.js";
 
 import { test as playwrightTest } from "@playwright/test";
-import { matchUrlHostToEnv } from "./utils.js";
+import fs from 'fs';
+import path from 'path';
+import { isModuleScript, matchUrlHostToEnv } from "./utils.js";
+
+// Origin that setContentAndScriptTag serves the HTML and an ES module script from
+const FIXTURE_ORIGIN = 'https://set-content-and-script-tag.test';
 
 // Make a URL absolute, leaving it as it is when it can't be resolved
 function resolveUrl(url: string, baseURL?: string): string {
@@ -94,23 +99,86 @@ export const test = playwrightTest.extend< FrameworkTest >({
 		/**
 		 * Allow quick setting of HTML and JS file
 		 * @param content The HTML content
-		 * @param path the path to the JS file
+		 * @param scriptPath The path to the JS file, relative to the current working directory
 		 */
-		page.setContentAndScriptTag = async (content: string = '', path: string = '') => {
-			await page.setContent(content);
+		page.setContentAndScriptTag = async (content: string = '', scriptPath: string = '') => {
+			// A classic script can be inlined into the page
+			if (!scriptPath || !isModuleScript(fs.readFileSync(scriptPath, 'utf8'))) {
+				await page.setContent(content);
 
-			// Load the JS
+				// Load the JS
+				await page.addScriptTag({
+					path: scriptPath,
+				});
+
+				return;
+			}
+
+			// An ES module (e.g. a Vite build) can import other files (shared chunks) by a
+			// relative URL, which can't resolve when inlined. Serve the HTML and the files
+			// under the current working directory from a stand-in origin instead, and
+			// load the script from there
+			const relativeScriptPath = path.relative(process.cwd(), path.resolve(scriptPath));
+
+			// Only files under the working directory can be served, as the browser drops a
+			// leading `../` from the URL
+			if (
+				relativeScriptPath === '..'
+				|| relativeScriptPath.startsWith(`..${path.sep}`)
+				|| path.isAbsolute(relativeScriptPath)
+			) {
+				throw new Error(`setContentAndScriptTag can only load an ES module from inside ${process.cwd()}: ${scriptPath}`);
+			}
+
+			await page.unroute(`${FIXTURE_ORIGIN}/**`);
+			await page.route(`${FIXTURE_ORIGIN}/**`, async (route) => {
+				const { pathname } = new URL(route.request().url());
+
+				if (pathname === '/') {
+					await route.fulfill({
+						contentType: 'text/html',
+						body: content,
+					});
+
+					return;
+				}
+
+				let filePath: string;
+
+				try {
+					filePath = path.resolve(process.cwd(), `.${decodeURIComponent(pathname)}`);
+				} catch {
+					// A malformed escape (e.g. `%E0%A4%A`) can't match a file
+					await route.fulfill({ status: 404 });
+
+					return;
+				}
+
+				// Only serve files: a folder, or something missing, is a 404
+				if (!fs.statSync(filePath, { throwIfNoEntry: false })?.isFile()) {
+					await route.fulfill({ status: 404 });
+
+					return;
+				}
+
+				await route.fulfill({ path: filePath });
+			});
+
+			await goto(`${FIXTURE_ORIGIN}/`);
+
 			await page.addScriptTag({
-				path,
+				url: `/${relativeScriptPath.split(path.sep).join('/')}`,
+				type: 'module',
 			});
 		}
 
 		// Use the page
 		await use(page);
 
-		// Record where the page ended up, to show redirects in the CI reporter
+		// Record where the page ended up, to show redirects in the CI reporter. Skip the
+		// stand-in origin setContentAndScriptTag uses, as that link goes nowhere
 		const finalUrl = page.url();
-		if (/^https?:/.test(finalUrl)) {
+		if (/^https?:/.test(finalUrl) && !finalUrl.startsWith(`${FIXTURE_ORIGIN}/`)) {
 			testInfo.annotations.push({type: 'page-url', description: finalUrl});
 		}
 	}

@@ -21,6 +21,10 @@ await page.setContentAndScriptTag(
 );
 ```
 
+Vite builds ES modules, and an entry often imports a shared chunk (e.g. jQuery, when two entries use it). `setContentAndScriptTag` spots a script with `import`/`export` statements and, instead of inlining it, serves your HTML and the project files from a stand-in origin and loads the script as `type="module"`, so those imports resolve. Classic (non-module) scripts are inlined as before.
+
+Only files inside the current working directory can be served this way, so an ES module outside it (e.g. a `basePath` that starts with `../`) throws an error. Run your tests from a directory that contains the built assets.
+
 ## More details
 
 By default, `viteAsset` reads the manifest from `html/_assets/vite/.vite/manifest.json` (relative to `process.cwd()`) and returns the built asset path prefixed with `html/_assets/vite/`.
