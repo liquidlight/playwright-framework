@@ -6,3 +6,4 @@
 >> Fix
 
 - Find test files inside a folder whose name has a dot in it, such as `.claude/worktrees/`. The dynamic `testMatch` patterns are checked against the whole path, and only allowed dots in the file name
+- `page.setContentAndScriptTag` can be called without a script, to set the page's HTML on its own. It used to throw, as Playwright needs a script to add

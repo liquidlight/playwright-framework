@@ -1,4 +1,4 @@
-import type { FrameworkTest, SetContentAndScriptTagOptions } from "./types.js";
+import type { FixtureResponse, FrameworkTest, SetContentAndScriptTagOptions } from "./types.js";
 
 import { test as playwrightTest } from "@playwright/test";
 import fs from 'fs';
@@ -15,6 +15,17 @@ function resolveUrl(url: string, baseURL?: string): string {
 	} catch {
 		return url;
 	}
+}
+
+// Check if a route.fulfill() reply sets its own content type: directly, in its
+// headers (or those of the `response` it copies), or through `json` or `path`
+function hasContentType(reply: FixtureResponse): boolean {
+	const headers = reply.headers ?? reply.response?.headers() ?? {};
+
+	return Boolean(reply.contentType)
+		|| reply.json !== undefined
+		|| Boolean(reply.path)
+		|| Object.keys(headers).some(header => header.toLowerCase() === 'content-type');
 }
 
 /**
@@ -110,10 +121,12 @@ export const test = playwrightTest.extend< FrameworkTest >({
 			if (!isModule && !serve) {
 				await page.setContent(content);
 
-				// Load the JS
-				await page.addScriptTag({
-					path: scriptPath,
-				});
+				// Load the JS, if there is any
+				if (scriptPath) {
+					await page.addScriptTag({
+						path: scriptPath,
+					});
+				}
 
 				return;
 			}
@@ -165,9 +178,13 @@ export const test = playwrightTest.extend< FrameworkTest >({
 
 				// Anything else, such as another page of the site, goes to the test's handler
 				if (serve) {
+					const reply = await serve(route.request());
+
+					// Default to HTML only when the reply doesn't set a type itself, as
+					// route.fulfill() lets `contentType` replace every other way of setting it
 					await route.fulfill({
-						contentType: 'text/html',
-						...await serve(route.request()),
+						...(hasContentType(reply) ? {} : { contentType: 'text/html' }),
+						...reply,
 					});
 
 					return;

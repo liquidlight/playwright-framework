@@ -12,6 +12,12 @@ test('setContentAndScriptTag inlines a classic script', async ({ page }) => {
 	await expect(page.locator('#target')).toHaveText('classic');
 });
 
+test('setContentAndScriptTag sets the content without a script', async ({ page }) => {
+	await page.setContentAndScriptTag('<p id="target">content</p>');
+
+	await expect(page.locator('#target')).toHaveText('content');
+});
+
 test('setContentAndScriptTag loads an ES module that imports another file', async ({ page }) => {
 	await page.setContentAndScriptTag(
 		'<p id="target"></p>',
@@ -78,6 +84,29 @@ test('setContentAndScriptTag sends a path that is a project folder to serve', as
 
 	expect(response?.status()).toBe(404);
 	await expect(page.getByRole('heading')).toHaveText('Not a file');
+});
+
+test('setContentAndScriptTag only defaults a serve reply to HTML when it sets no type', async ({ page }) => {
+	await page.setContentAndScriptTag('', '', {
+		serve: (request) => {
+			switch (new URL(request.url()).pathname) {
+				case '/json':
+					return { json: { ok: true } };
+				case '/header':
+					return { headers: { 'Content-Type': 'text/plain' }, body: 'plain' };
+				case '/path':
+					return { path: 'package.json' };
+				default:
+					return { body: '<p>page</p>' };
+			}
+		},
+	});
+
+	const types = await page.evaluate(() => Promise.all(
+		['/json', '/header', '/path', '/page'].map(async url => (await fetch(url)).headers.get('content-type')),
+	));
+
+	expect(types).toEqual(['application/json', 'text/plain', 'application/json', 'text/html']);
 });
 
 test('setContentAndScriptTag serves other pages to a classic script', async ({ page }) => {

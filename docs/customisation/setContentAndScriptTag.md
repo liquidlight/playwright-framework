@@ -21,7 +21,7 @@ A classic script is inlined into the page. An ES module (e.g. a [Vite build](./v
 
 ## Serving other pages
 
-When the code under test fetches or links to other pages of the site, pass a `serve` handler as the third argument. It is called with the Playwright `Request` for anything on the stand-in origin that isn't a project file, and returns the [`route.fulfill()` options](https://playwright.dev/docs/api/class-route#route-fulfill) to reply with. The content type defaults to `text/html`.
+When the code under test fetches or links to other pages of the site, pass a `serve` handler as the third argument. It is called with the Playwright `Request` for anything on the stand-in origin that isn't a project file, and returns the [`route.fulfill()` options](https://playwright.dev/docs/api/class-route#route-fulfill) to reply with. The content type defaults to `text/html`, unless the reply sets one with `contentType`, a `content-type` header, `json` (`application/json`) or `path` (from the file extension).
 
 ```ts
 import { test, expect, viteAsset } from '@liquidlight/playwright-framework';
