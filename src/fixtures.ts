@@ -178,10 +178,11 @@ export const test = playwrightTest.extend< FrameworkTest >({
 					return;
 				}
 
-				// Anything else, such as another page of the site, goes to the test's handler
-				if (serve) {
-					const reply = await serve(route.request());
+				// Anything else, such as another page of the site, goes to the test's handler.
+				// A handler that returns nothing leaves the request to the 404 below
+				const reply = await serve?.(route.request());
 
+				if (reply) {
 					// Default to HTML only when the reply doesn't set a type itself, as
 					// route.fulfill() lets `contentType` replace every other way of setting it
 					await route.fulfill({
@@ -202,7 +203,8 @@ export const test = playwrightTest.extend< FrameworkTest >({
 			}
 
 			await page.addScriptTag({
-				url: `/${relativeScriptPath.split(path.sep).join('/')}`,
+				// Encoded, so a `#`, `?` or `%` in a folder or file name stays part of the path
+				url: `/${relativeScriptPath.split(path.sep).map(encodeURIComponent).join('/')}`,
 				...(isModule ? { type: 'module' } : {}),
 			});
 		}
