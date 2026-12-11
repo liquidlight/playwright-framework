@@ -150,9 +150,11 @@ export const test = playwrightTest.extend< FrameworkTest >({
 
 			await page.unroute(`${FIXTURE_ORIGIN}/**`);
 			await page.route(`${FIXTURE_ORIGIN}/**`, async (route) => {
-				const { pathname } = new URL(route.request().url());
+				const { pathname, search } = new URL(route.request().url());
 
-				if (pathname === '/') {
+				// Only the page's own request gets the HTML: a query (e.g. a TYPO3 `?type=`
+				// request) or a form posted back to the page goes to `serve`
+				if (pathname === '/' && !search && route.request().method() === 'GET') {
 					await route.fulfill({
 						contentType: 'text/html',
 						body: content,

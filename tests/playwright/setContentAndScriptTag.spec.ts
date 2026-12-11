@@ -109,6 +109,21 @@ test('setContentAndScriptTag only defaults a serve reply to HTML when it sets no
 	expect(types).toEqual(['application/json', 'text/plain', 'application/json', 'text/html']);
 });
 
+test('setContentAndScriptTag sends a query or a POST to the page to serve', async ({ page }) => {
+	await page.setContentAndScriptTag('<p id="target">page</p>', '', {
+		serve: request => ({ body: `served ${request.method()} ${new URL(request.url()).search}` }),
+	});
+
+	await expect(page.locator('#target')).toHaveText('page');
+
+	const bodies = await page.evaluate(() => Promise.all([
+		fetch('/?type=1234').then(response => response.text()),
+		fetch('/', { method: 'POST', body: 'a=1' }).then(response => response.text()),
+	]));
+
+	expect(bodies).toEqual(['served GET ?type=1234', 'served POST ']);
+});
+
 test('setContentAndScriptTag serves other pages to a classic script', async ({ page }) => {
 	await page.setContentAndScriptTag(
 		'<p id="target"></p>',

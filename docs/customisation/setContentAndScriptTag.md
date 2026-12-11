@@ -1,6 +1,6 @@
 ---
 title: "`setContentAndScriptTag` function"
-nav_order: 6
+nav_order: 7
 parent: Customisation
 ---
 
@@ -35,6 +35,7 @@ await page.setContentAndScriptTag(html, viteAsset('...'), { serve });
 ```
 
 - Without `serve`, those requests get an empty 404.
+- Only a `GET` of `/` with no query gets your HTML. A request to `/` with a query (e.g. a TYPO3 `?type=` request) or a form posted back to the page goes to `serve`.
 - A path that matches a file in the project (e.g. `/package.json`) is served from disk, not passed to `serve`.
 - Passing `serve` loads a classic script from the stand-in origin too, so it can fetch the other pages.
 - An ES module, or a script loaded with `serve`, must be inside the current working directory, or `setContentAndScriptTag` throws an error, as only project files are served.
