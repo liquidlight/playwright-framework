@@ -14,8 +14,9 @@ export type Hosts = HostSite[];
 // What a setContentAndScriptTag `serve` handler replies with: route.fulfill()'s options, HTML by default
 export type FixtureResponse = NonNullable<Parameters<Route['fulfill']>[0]>;
 
-// Answers a request to the setContentAndScriptTag stand-in origin that isn't for a project file
-export type FixtureHandler = (request: Request) => FixtureResponse | Promise<FixtureResponse>;
+// Answers a request to the setContentAndScriptTag stand-in origin that isn't for a project file.
+// Returning nothing sends a 404
+export type FixtureHandler = (request: Request) => FixtureResponse | void | Promise<FixtureResponse | void>;
 
 export interface SetContentAndScriptTagOptions {
 	serve?: FixtureHandler;

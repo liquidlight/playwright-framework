@@ -21,6 +21,10 @@ export { default as configuration } from './configuration.js';
 // TYPO3 site
 export { default as typo3site } from './typo3site.js';
 
+// Ready-made checks
+export { assertPageIsAccessible, keSearchReturnsResults } from './tests/index.js';
+export type { AxeResults } from './tests/accessibility.spec.js';
+
 // Utils
 export {
 	convertDeviceToPlaywrightProject,

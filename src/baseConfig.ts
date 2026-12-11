@@ -135,7 +135,7 @@ export const baseConfig: FrameworkTestConfig = {
 									id: 'env',
 									name: 'Environment',
 									width: 150,
-									formatter: (v: string) => ((v.length) ? (v.charAt(0).toUpperCase() + v.slice(1)) : '')
+									formatter: (v?: string) => (v ? v.charAt(0).toUpperCase() + v.slice(1) : '')
 								},
 								{
 									id: 'device',
@@ -184,7 +184,8 @@ export const baseConfig: FrameworkTestConfig = {
 							const hasFailed = helper.find((item: any) => item.type === 'case' && item.caseType === 'failed');
 							if (hasFailed) {
 								console.log('There are some of the tests failed, open report ...');
-								execSync(`npx monocart show-report ${reportData.htmlPath}`);
+								// Quoted, so a path with a space in it stays one argument
+								execSync(`npx monocart show-report ${JSON.stringify(reportData.htmlPath)}`);
 							}
 						}
 					}

@@ -40,6 +40,21 @@ test('setContentAndScriptTag returns a 404 for a folder or a malformed path', as
 	expect(statuses).toEqual([404, 404, 404]);
 });
 
+test('setContentAndScriptTag loads an ES module from a folder with a # ? or % in its name', async ({ page }, testInfo) => {
+	const dir = testInfo.outputPath('odd #?% name');
+
+	fs.mkdirSync(dir, { recursive: true });
+	fs.copyFileSync('tests/playwright/fixtures/module/entry.js', path.join(dir, 'entry.js'));
+	fs.copyFileSync('tests/playwright/fixtures/module/chunk.js', path.join(dir, 'chunk.js'));
+
+	await page.setContentAndScriptTag(
+		'<p id="target"></p>',
+		path.relative(process.cwd(), path.join(dir, 'entry.js')),
+	);
+
+	await expect(page.locator('#target')).toHaveText('module');
+});
+
 test('setContentAndScriptTag rejects an ES module outside the working directory', async ({ page }) => {
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'set-content-and-script-tag-'));
 	const scriptPath = path.join(dir, 'entry.js');
@@ -122,6 +137,22 @@ test('setContentAndScriptTag sends a query or a POST to the page to serve', asyn
 	]));
 
 	expect(bodies).toEqual(['served GET ?type=1234', 'served POST ']);
+});
+
+test('setContentAndScriptTag sends a 404 when serve returns nothing', async ({ page }) => {
+	await page.setContentAndScriptTag('', '', {
+		serve: (request) => {
+			if (new URL(request.url()).pathname === '/contact') {
+				return { body: '<h1>Contact</h1>' };
+			}
+		},
+	});
+
+	const statuses = await page.evaluate(() => Promise.all(
+		['/contact', '/other'].map(async url => (await fetch(url)).status),
+	));
+
+	expect(statuses).toEqual([200, 404]);
 });
 
 test('setContentAndScriptTag serves other pages to a classic script', async ({ page }) => {

@@ -10,7 +10,8 @@ export default function (siteName: string): HostSite {
 		production: yaml.base
 	}
 
-	for (const variant of yaml.baseVariants) {
+	// A site with only one environment has no baseVariants
+	for (const variant of yaml.baseVariants ?? []) {
 		const matches = variant.condition.match(/"(.*?)"/);
 		let env = (matches ? matches[1] : false);
 

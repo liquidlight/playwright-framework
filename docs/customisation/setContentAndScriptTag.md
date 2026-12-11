@@ -34,7 +34,7 @@ const serve: FixtureHandler = request => request.method() === 'POST' ?
 await page.setContentAndScriptTag(html, viteAsset('...'), { serve });
 ```
 
-- Without `serve`, those requests get an empty 404.
+- Without `serve`, or when `serve` returns nothing, those requests get an empty 404.
 - Only a `GET` of `/` with no query gets your HTML. A request to `/` with a query (e.g. a TYPO3 `?type=` request) or a form posted back to the page goes to `serve`.
 - A path that matches a file in the project (e.g. `/package.json`) is served from disk, not passed to `serve`.
 - Passing `serve` loads a classic script from the stand-in origin too, so it can fetch the other pages.
