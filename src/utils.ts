@@ -15,6 +15,12 @@ import vm from 'vm';
 // What default devices should we test on
 export const defaultDevices: string[] = ['Desktop Edge', 'Desktop Safari', 'iPhone 15'];
 
+// Folders AI coding agents keep inside a project, which can hold full copies of it as git
+// worktrees (with their own tests and node_modules): Claude Code, Gemini CLI and Kilo Code
+// keep them in `worktrees/` in their own folder, older Conductor versions in `.conductor/`,
+// and `.worktrees/` is a common place to put them by hand
+export const agentFolders: string[] = ['.claude', '.conductor', '.gemini', '.kilo', '.worktrees'];
+
 // Get the current environment
 export const getEnv = () =>
 	process.env.npm_config_env ||
@@ -90,6 +96,20 @@ export function convertDeviceToPlaywrightProject(title: string = '', config?: Pr
 	return item;
 }
 
+// A `testIgnore` pattern for the agent folders inside `root`. Playwright checks it against the
+// whole path, so it is tied to the root: a plain `**/.claude/**` would also skip every test
+// when Playwright is run from inside a worktree, as its own path has `.claude/` in it
+export function ignoreAgentFolders(root: string = process.cwd(), folders: string[] = agentFolders): RegExp {
+	const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+	const rootPattern = root
+		.split(/[\\/]+/)
+		.filter((segment, index) => segment || index === 0)
+		.map(escape)
+		.join('[\\\\/]');
+
+	return new RegExp(`^${rootPattern}[\\\\/](?:.*[\\\\/])?(?:${folders.map(escape).join('|')})[\\\\/]`, 'i');
+}
+
 // Swap a host based on environment
 export function matchUrlHostToEnv(hosts: any, path: string): string {
 	// Is the path a valid URL
@@ -137,7 +157,8 @@ export function deepMerge<T extends PlainObject>(target: T, ...sources: PlainObj
 	if (isObject(target) && isObject(source)) {
 		for (const key in source) {
 			if (isObject(source[key])) {
-				if (!target[key]) Object.assign(target, { [key]: {} });
+				// Start afresh if there is nothing to merge into, such as a string or RegExp
+				if (!isObject(target[key])) Object.assign(target, { [key]: {} });
 				deepMerge(target[key] as PlainObject, source[key] as PlainObject);
 			} else {
 				Object.assign(target, { [key]: source[key] });
@@ -148,9 +169,16 @@ export function deepMerge<T extends PlainObject>(target: T, ...sources: PlainObj
 	return deepMerge(target, ...sources);
 }
 
-// Detect if a variable is an object
+// Detect if a variable is a plain object, so a RegExp, array or class instance is
+// copied over whole rather than merged key by key (which empties a RegExp into `{}`)
 export function isObject(item: any): item is PlainObject {
-	return (item && typeof item === 'object' && !Array.isArray(item));
+	if (!item || typeof item !== 'object') {
+		return false;
+	}
+
+	const prototype = Object.getPrototypeOf(item);
+
+	return prototype === Object.prototype || prototype === null;
 }
 
 // Detect if a script is an ES module, by looking for a static import or export

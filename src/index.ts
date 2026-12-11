@@ -27,10 +27,12 @@ export type { AxeResults } from './tests/accessibility.spec.js';
 
 // Utils
 export {
+	agentFolders,
 	convertDeviceToPlaywrightProject,
 	defaultDevices,
 	generateDynamicTestProjects,
 	getEnv,
+	ignoreAgentFolders,
 	matchHostnameToEnv,
 	matchUrlHostToEnv,
 	viteAsset,

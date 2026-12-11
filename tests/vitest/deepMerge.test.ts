@@ -51,6 +51,34 @@ describe('deepMerge function', () => {
 		expect(result).toEqual({ a: [4, 5] });
 	});
 
+	test('should copy a RegExp over whole', () => {
+		const grep = /@smoke/;
+		const result = deepMerge({ grep: /@slow/, testMatch: '**/*.spec.ts' }, { grep, testMatch: /\.test\.ts$/ });
+
+		expect(result.grep).toBe(grep);
+		expect(result.testMatch).toEqual(/\.test\.ts$/);
+	});
+
+	test('should copy other non-plain objects over whole', () => {
+		const url = new URL('https://www.example.com');
+		const result = deepMerge({}, { use: { baseURL: url } });
+
+		expect(result.use.baseURL).toBe(url);
+	});
+
+	test('should replace a value with an object rather than drop the object', () => {
+		const result = deepMerge({ reporter: 'list' }, { reporter: { name: 'html' } });
+
+		expect(result).toEqual({ reporter: { name: 'html' } });
+	});
+
+	test('should merge objects with no prototype', () => {
+		const source = Object.assign(Object.create(null), { a: { x: 1 } });
+		const result = deepMerge({ a: { y: 2 } }, source);
+
+		expect(result).toEqual({ a: { x: 1, y: 2 } });
+	});
+
 	test('should return the same object if no sources are provided', () => {
 		const target = { a: 1 };
 		const result = deepMerge(target);
