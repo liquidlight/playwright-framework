@@ -78,7 +78,8 @@ export function convertDeviceToPlaywrightProject(title: string = '', config?: Pr
 
 	item.testMatch = item.testMatch
 		.filter((match: string) => match)
-		.map((match: string) => new RegExp(`^[^.]+\\.(${match})\\.[cm]?[jt]sx?$`));
+		// Matched against the whole path, so only the file name is held to the pattern
+		.map((match: string) => new RegExp(`(?:^|[\\\\/])[^.\\\\/]+\\.(${match})\\.[cm]?[jt]sx?$`));
 
 	// Return the item
 	return item;

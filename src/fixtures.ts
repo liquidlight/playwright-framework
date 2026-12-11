@@ -1,4 +1,4 @@
-import type { FrameworkTest } from "./types.js";
+import type { FixtureResponse, FrameworkTest, SetContentAndScriptTagOptions } from "./types.js";
 
 import { test as playwrightTest } from "@playwright/test";
 import fs from 'fs';
@@ -15,6 +15,17 @@ function resolveUrl(url: string, baseURL?: string): string {
 	} catch {
 		return url;
 	}
+}
+
+// Check if a route.fulfill() reply sets its own content type: directly, in its
+// headers (or those of the `response` it copies), or through `json` or `path`
+function hasContentType(reply: FixtureResponse): boolean {
+	const headers = reply.headers ?? reply.response?.headers() ?? {};
+
+	return Boolean(reply.contentType)
+		|| reply.json !== undefined
+		|| Boolean(reply.path)
+		|| Object.keys(headers).some(header => header.toLowerCase() === 'content-type');
 }
 
 /**
@@ -100,22 +111,29 @@ export const test = playwrightTest.extend< FrameworkTest >({
 		 * Allow quick setting of HTML and JS file
 		 * @param content The HTML content
 		 * @param scriptPath The path to the JS file, relative to the current working directory
+		 * @param options.serve Answers requests to the stand-in origin that aren't for a project file
 		 */
-		page.setContentAndScriptTag = async (content: string = '', scriptPath: string = '') => {
-			// A classic script can be inlined into the page
-			if (!scriptPath || !isModuleScript(fs.readFileSync(scriptPath, 'utf8'))) {
+		page.setContentAndScriptTag = async (content: string = '', scriptPath: string = '', options: SetContentAndScriptTagOptions = {}) => {
+			const { serve } = options,
+				isModule = Boolean(scriptPath) && isModuleScript(fs.readFileSync(scriptPath, 'utf8'));
+
+			// A classic script can be inlined into the page, unless other pages are served
+			if (!isModule && !serve) {
 				await page.setContent(content);
 
-				// Load the JS
-				await page.addScriptTag({
-					path: scriptPath,
-				});
+				// Load the JS, if there is any
+				if (scriptPath) {
+					await page.addScriptTag({
+						path: scriptPath,
+					});
+				}
 
 				return;
 			}
 
 			// An ES module (e.g. a Vite build) can import other files (shared chunks) by a
-			// relative URL, which can't resolve when inlined. Serve the HTML and the files
+			// relative URL, which can't resolve when inlined, and a script can only fetch
+			// the pages `serve` answers from the same origin. Serve the HTML and the files
 			// under the current working directory from a stand-in origin instead, and
 			// load the script from there
 			const relativeScriptPath = path.relative(process.cwd(), path.resolve(scriptPath));
@@ -127,14 +145,16 @@ export const test = playwrightTest.extend< FrameworkTest >({
 				|| relativeScriptPath.startsWith(`..${path.sep}`)
 				|| path.isAbsolute(relativeScriptPath)
 			) {
-				throw new Error(`setContentAndScriptTag can only load an ES module from inside ${process.cwd()}: ${scriptPath}`);
+				throw new Error(`setContentAndScriptTag can only load an ES module, or a script with \`serve\`, from inside ${process.cwd()}: ${scriptPath}`);
 			}
 
 			await page.unroute(`${FIXTURE_ORIGIN}/**`);
 			await page.route(`${FIXTURE_ORIGIN}/**`, async (route) => {
-				const { pathname } = new URL(route.request().url());
+				const { pathname, search } = new URL(route.request().url());
 
-				if (pathname === '/') {
+				// Only the page's own request gets the HTML: a query (e.g. a TYPO3 `?type=`
+				// request) or a form posted back to the page goes to `serve`
+				if (pathname === '/' && !search && route.request().method() === 'GET') {
 					await route.fulfill({
 						contentType: 'text/html',
 						body: content,
@@ -143,32 +163,47 @@ export const test = playwrightTest.extend< FrameworkTest >({
 					return;
 				}
 
-				let filePath: string;
+				let filePath: string | undefined;
 
 				try {
 					filePath = path.resolve(process.cwd(), `.${decodeURIComponent(pathname)}`);
 				} catch {
 					// A malformed escape (e.g. `%E0%A4%A`) can't match a file
-					await route.fulfill({ status: 404 });
+				}
+
+				// Only serve files from disk: a folder, or something missing, falls through
+				if (filePath && fs.statSync(filePath, { throwIfNoEntry: false })?.isFile()) {
+					await route.fulfill({ path: filePath });
 
 					return;
 				}
 
-				// Only serve files: a folder, or something missing, is a 404
-				if (!fs.statSync(filePath, { throwIfNoEntry: false })?.isFile()) {
-					await route.fulfill({ status: 404 });
+				// Anything else, such as another page of the site, goes to the test's handler
+				if (serve) {
+					const reply = await serve(route.request());
+
+					// Default to HTML only when the reply doesn't set a type itself, as
+					// route.fulfill() lets `contentType` replace every other way of setting it
+					await route.fulfill({
+						...(hasContentType(reply) ? {} : { contentType: 'text/html' }),
+						...reply,
+					});
 
 					return;
 				}
 
-				await route.fulfill({ path: filePath });
+				await route.fulfill({ status: 404 });
 			});
 
 			await goto(`${FIXTURE_ORIGIN}/`);
 
+			if (!scriptPath) {
+				return;
+			}
+
 			await page.addScriptTag({
 				url: `/${relativeScriptPath.split(path.sep).join('/')}`,
-				type: 'module',
+				...(isModule ? { type: 'module' } : {}),
 			});
 		}
 

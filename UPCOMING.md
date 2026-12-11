@@ -1,3 +1,9 @@
 >> Feature
 
 - `page.setContentAndScriptTag` can load an ES module that imports other files, such as a Vite entry that shares a chunk (e.g. jQuery) with another entry. It serves the HTML and the project files from a stand-in origin and adds the script as `type="module"`. Classic scripts are still inlined as before
+- `page.setContentAndScriptTag` takes a `serve` option, which answers requests for other pages on the stand-in origin (e.g. a modal or form that fetches `/contact`) instead of returning a 404. The `FixtureHandler` and `FixtureResponse` types are exported for it
+
+>> Fix
+
+- Find test files inside a folder whose name has a dot in it, such as `.claude/worktrees/`. The dynamic `testMatch` patterns are checked against the whole path, and only allowed dots in the file name
+- `page.setContentAndScriptTag` can be called without a script, to set the page's HTML on its own. It used to throw, as Playwright needs a script to add

@@ -14,8 +14,8 @@ describe('convertDeviceToPlaywrightProject', () => {
 			name: 'iPhone 12',
 			use: devices['iPhone 12'],
 			testMatch: [
-				/^[^.]+\.(test|unit|spec)\.[cm]?[jt]sx?$/,
-				/^[^.]+\.(mobile\.(test|unit|spec))\.[cm]?[jt]sx?$/
+				/(?:^|[\\/])[^.\\/]+\.(test|unit|spec)\.[cm]?[jt]sx?$/,
+				/(?:^|[\\/])[^.\\/]+\.(mobile\.(test|unit|spec))\.[cm]?[jt]sx?$/
 			]
 		});
 	});
@@ -31,10 +31,24 @@ describe('convertDeviceToPlaywrightProject', () => {
 			name: 'Desktop Chrome',
 			use: devices['Desktop Chrome'],
 			testMatch: [
-				/^[^.]+\.(test)\.[cm]?[jt]sx?$/,
-				/^[^.]+\.(desktop\.(test|unit|spec))\.[cm]?[jt]sx?$/
+				/(?:^|[\\/])[^.\\/]+\.(test)\.[cm]?[jt]sx?$/,
+				/(?:^|[\\/])[^.\\/]+\.(desktop\.(test|unit|spec))\.[cm]?[jt]sx?$/
 			]
 		});
+	});
+
+	test('should match test files by name wherever they are', () => {
+		const [testMatch] = convertDeviceToPlaywrightProject('Desktop Chrome', {
+			firstDevice: true,
+			firstMobile: false,
+			firstDesktop: true,
+		}).testMatch as RegExp[];
+
+		expect(testMatch.test('/home/user/.claude/worktrees/site/app/read-more.spec.ts')).toBe(true);
+		expect(testMatch.test('C:\\Sites\\.config\\read-more.spec.ts')).toBe(true);
+		expect(testMatch.test('read-more.spec.ts')).toBe(true);
+		expect(testMatch.test('/home/user/site/read-more.unit.spec.ts')).toBe(false);
+		expect(testMatch.test('/home/user/site/read-more.ts')).toBe(false);
 	});
 
 	test('should throw an error for an unknown device', () => {
@@ -56,8 +70,8 @@ describe('generateDynamicTestProjects', () => {
 			name: 'iPhone 12',
 			use: devices['iPhone 12'],
 			testMatch: expect.arrayContaining([
-				/^[^.]+\.(test|unit|spec)\.[cm]?[jt]sx?$/,
-				/^[^.]+\.(mobile\.(test|unit|spec))\.[cm]?[jt]sx?$/
+				/(?:^|[\\/])[^.\\/]+\.(test|unit|spec)\.[cm]?[jt]sx?$/,
+				/(?:^|[\\/])[^.\\/]+\.(mobile\.(test|unit|spec))\.[cm]?[jt]sx?$/
 			])
 		});
 
@@ -66,8 +80,8 @@ describe('generateDynamicTestProjects', () => {
 			name: 'Desktop Chrome',
 			use: devices['Desktop Chrome'],
 			testMatch: expect.arrayContaining([
-				/^[^.]+\.(test)\.[cm]?[jt]sx?$/,
-				/^[^.]+\.(desktop\.(test|unit|spec))\.[cm]?[jt]sx?$/
+				/(?:^|[\\/])[^.\\/]+\.(test)\.[cm]?[jt]sx?$/,
+				/(?:^|[\\/])[^.\\/]+\.(desktop\.(test|unit|spec))\.[cm]?[jt]sx?$/
 			])
 		});
 	});
