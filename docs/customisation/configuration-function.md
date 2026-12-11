@@ -29,6 +29,32 @@ configuration(
 ):
 ```
 
+## AI agent folders
+
+Some AI coding agents keep full copies of the project (git worktrees) inside it, so without an ignore Playwright would run every test once per copy. The configuration ignores tests in these folders anywhere in the project:
+
+- `.claude` (Claude Code)
+- `.gemini` (Gemini CLI)
+- `.kilo` (Kilo Code)
+- `.conductor` (older Conductor versions)
+- `.worktrees`
+
+They are only ignored below the folder Playwright is run from, so running the tests from inside a worktree still finds its own tests. Run Playwright from the folder the config is in: starting it from above a worktree (with `-c` pointing into it) ignores every test in that worktree.
+
+A project in the config with its own `testIgnore` replaces this one, as Playwright uses the project's over the top-level one.
+
+A `testIgnore` passed as config is added to this rather than replacing it. To ignore another agent's folder, pass your own list to `ignoreAgentFolders`:
+
+```ts
+import { defineConfig, configuration, agentFolders, ignoreAgentFolders } from '@liquidlight/playwright-framework';
+
+const config = configuration();
+
+config.testIgnore = [ignoreAgentFolders(process.cwd(), [...agentFolders, '.my-agent'])];
+
+export default defineConfig(config);
+```
+
 ## Examples
 
 #### Using the base configuration

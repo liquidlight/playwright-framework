@@ -8,7 +8,8 @@ import { baseConfig } from './baseConfig.js';
 import {
 	defaultDevices,
 	deepMerge,
-	generateDynamicTestProjects
+	generateDynamicTestProjects,
+	ignoreAgentFolders
 } from './utils.js';
 
 export default function(
@@ -46,5 +47,13 @@ export default function(
 		};
 	}
 
-	return deepMerge({}, baseConfig, generated, configOverride);
+	// Taken out before merging, so it can be added to the agent folders rather than replace them
+	const { testIgnore, ...override } = configOverride;
+
+	const config = deepMerge<FrameworkTestConfig>({}, baseConfig, generated, override);
+
+	// Added to, rather than replaced by, a project's own testIgnore
+	config.testIgnore = [ignoreAgentFolders(), ...[testIgnore ?? []].flat()];
+
+	return config;
 }
